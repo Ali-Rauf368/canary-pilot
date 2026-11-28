@@ -4,71 +4,70 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Canary Pilot</title>
 <style>
-  :root { --bg:#0f1115; --panel:#181b22; --fg:#e6e8ee; --mute:#8a90a0; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --acc:#58a6ff; }
-  * { box-sizing: border-box; }
+  :root { --bg:#0e1014; --panel:#171a21; --line:#252a34; --fg:#e6e8ee; --mute:#8a90a0; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --acc:#58a6ff; --ai:#bc8cff; }
+  * { box-sizing:border-box; }
   body { margin:0; font:14px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width:960px; margin:0 auto; padding:24px 16px; }
-  h1 { margin:0 0 4px; font-size:22px; } .sub { color:var(--mute); margin:0 0 20px; }
-  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
-  select,button { background:var(--panel); color:var(--fg); border:1px solid #2a2f3a; border-radius:6px; padding:8px 12px; font:inherit; cursor:pointer; }
-  button.primary { background:var(--acc); color:#000; border:0; }
-  .panel { background:var(--panel); border-radius:10px; padding:16px; margin-bottom:16px; }
-  .phase { font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
-  .traffic { height:28px; border-radius:6px; overflow:hidden; display:flex; margin-top:10px; background:#222; }
-  .traffic div { transition:width .4s; display:flex; align-items:center; justify-content:center; font-size:12px; color:#000; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; } header .stats { color:var(--mute); margin-left:auto; font-size:13px; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:999px; background:#222; color:var(--mute); }
+  .pill.on { background:rgba(188,140,255,.15); color:var(--ai); }
+  .layout { display:grid; grid-template-columns:340px 1fr; gap:16px; padding:16px; max-width:1400px; margin:0 auto; }
+  @media (max-width:860px) { .layout { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:16px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 10px; font-weight:600; }
+  label { display:block; font-size:12px; color:var(--mute); margin:8px 0 4px; }
+  input,select,textarea { width:100%; background:#0f1218; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; font:inherit; }
+  textarea { resize:vertical; min-height:70px; } textarea.code { font:12px ui-monospace,monospace; min-height:120px; }
+  button { background:#232833; color:var(--fg); border:1px solid #2f3542; border-radius:6px; padding:7px 12px; font:inherit; cursor:pointer; }
+  button:hover { border-color:#4a5263; } button:disabled { opacity:.5; cursor:not-allowed; }
+  button.primary { background:var(--acc); color:#04101f; border:0; font-weight:600; }
+  button.ai { background:rgba(188,140,255,.15); color:var(--ai); border-color:rgba(188,140,255,.35); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .list { display:flex; flex-direction:column; gap:6px; max-height:420px; overflow:auto; }
+  .item { padding:8px 10px; border-radius:6px; border:1px solid var(--line); cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
+  .item:hover, .item.sel { border-color:var(--acc); }
+  .item small { color:var(--mute); }
+  .phase { font-weight:600; text-transform:uppercase; font-size:11px; letter-spacing:.05em; }
+  .p-promoted,.pass{color:var(--ok)} .p-rolledback,.p-aborted,.fail{color:var(--bad)} .p-paused,.marginal{color:var(--warn)} .p-progressing{color:var(--acc)} .nodata{color:var(--mute)}
+  .traffic { height:26px; border-radius:6px; overflow:hidden; display:flex; background:#222; margin:10px 0; }
+  .traffic div { transition:width .4s; display:flex; align-items:center; justify-content:center; font-size:12px; color:#000; white-space:nowrap; overflow:hidden; }
   .stable { background:#6e7681; } .canary { background:var(--acc); }
-  table { width:100%; border-collapse:collapse; } td,th { text-align:left; padding:6px 8px; border-bottom:1px solid #262a33; }
-  th { color:var(--mute); font-weight:500; }
-  .pass{color:var(--ok)} .marginal{color:var(--warn)} .fail{color:var(--bad)} .nodata{color:var(--mute)}
-  #log { max-height:300px; overflow:auto; font:12px ui-monospace,monospace; }
-  #log div { padding:3px 0; border-bottom:1px solid #20242c; }
-  .score { font-size:32px; font-weight:700; }
+  .kpis { display:flex; gap:24px; flex-wrap:wrap; } .kpi b { display:block; font-size:24px; } .kpi span { color:var(--mute); font-size:12px; }
+  table { width:100%; border-collapse:collapse; } td,th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  th { color:var(--mute); font-weight:500; font-size:12px; }
+  #log { max-height:260px; overflow:auto; font:12px ui-monospace,monospace; }
+  #log div { padding:3px 0; border-bottom:1px solid #1d2129; }
+  svg text { fill:var(--mute); font-size:10px; }
+  .report { line-height:1.6; } .report h2,.report h3 { font-size:15px; text-transform:none; letter-spacing:0; color:var(--fg); margin:14px 0 6px; }
+  .report code { background:#0f1218; padding:1px 4px; border-radius:4px; }
+  .muted { color:var(--mute); } .err { color:var(--bad); }
+  .plan { border-left:3px solid var(--ai); padding:6px 10px; margin-top:10px; background:rgba(188,140,255,.06); border-radius:0 6px 6px 0; font-size:13px; }
+  .empty { color:var(--mute); text-align:center; padding:60px 0; }
+  .cursor::after { content:'▍'; color:var(--ai); animation:blink 1s steps(1) infinite; } @keyframes blink { 50% { opacity:0 } }
 </style>
 </head>
-<body><main>
-  <h1>Canary Pilot</h1>
-  <p class="sub">Progressive delivery with statistical canary analysis (Mann–Whitney U) and automatic rollback.</p>
-  <div class="bar">
-    <select id="profile"></select>
-    <button class="primary" id="start">Start rollout</button>
-    <button data-a="pause">Pause</button><button data-a="resume">Resume</button><button data-a="abort">Abort</button>
-  </div>
-  <div class="panel">
-    <div>Phase: <span class="phase" id="phase">idle</span> &nbsp; Score: <span class="score" id="score">–</span></div>
-    <div class="traffic"><div class="stable" id="stable" style="width:100%">stable</div><div class="canary" id="canary" style="width:0"></div></div>
-  </div>
-  <div class="panel"><table><thead><tr><th>Metric</th><th>Baseline</th><th>Canary</th><th>Δ</th><th>p-value</th><th>Verdict</th></tr></thead><tbody id="metrics"></tbody></table></div>
-  <div class="panel"><div id="log"></div></div>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-fetch('/api/profiles').then(r => r.json()).then(ps => $('profile').innerHTML = ps.map(p => `<option>${p}</option>`).join(''));
-$('start').onclick = () => fetch('/api/rollouts?profile=' + $('profile').value, { method: 'POST' });
-document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => fetch('/api/rollouts/' + b.dataset.a, { method: 'POST' }));
-
-function setTraffic(w) {
-  $('stable').style.width = (100 - w) + '%'; $('stable').textContent = w < 95 ? `stable ${100 - w}%` : '';
-  $('canary').style.width = w + '%'; $('canary').textContent = w > 5 ? `canary ${w}%` : '';
-}
-function render(ev, phase, weight) {
-  $('phase').textContent = phase; setTraffic(weight);
-  $('phase').className = 'phase ' + ({ promoted: 'pass', rolledback: 'fail', aborted: 'fail', paused: 'marginal' }[phase] || '');
-  const line = document.createElement('div');
-  line.textContent = `${new Date(ev.at).toLocaleTimeString()}  ${ev.message}`;
-  if (ev.message.startsWith('ROLLBACK')) line.className = 'fail';
-  $('log').prepend(line);
-  if (ev.analysis) {
-    $('score').textContent = ev.analysis.score;
-    $('metrics').innerHTML = ev.analysis.metrics.map(m => `<tr><td>${m.name}</td><td>${m.baselineMedian.toFixed(3)}</td><td>${m.canaryMedian.toFixed(3)}</td>
-      <td>${(m.relativeChange * 100).toFixed(1)}%</td><td>${m.p.toExponential(1)}</td><td class="${m.verdict}">${m.verdict}${m.critical ? ' ★' : ''}</td></tr>`).join('');
-  }
-}
-const es = new EventSource('/api/stream');
-es.onmessage = (e) => {
-  const d = JSON.parse(e.data);
-  if (d.type === 'reset') { $('log').innerHTML = ''; $('metrics').innerHTML = ''; $('score').textContent = '–'; }
-  if (d.type === 'snapshot') d.history.forEach(ev => render(ev, d.phase, d.weight));
-  if (d.type === 'event') render(d.event, d.phase, d.weight);
-};
-</script>
+<body>
+<header>
+  <h1>🐤 Canary Pilot</h1>
+  <span class="pill" id="aiPill">AI: checking…</span>
+  <span class="stats" id="stats"></span>
+</header>
+<div class="layout">
+  <aside>
+    <div class="panel">
+      <h2>New rollout</h2>
+      <label>Service</label><input id="service" value="checkout-api">
+      <label>Simulated release behaviour</label><select id="profile"></select>
+      <label>Describe the change (AI planner)</label>
+      <textarea id="desc" placeholder="e.g. Switching the payments DB driver and connection pooling. High risk, latency sensitive."></textarea>
+      <div class="row"><button class="ai" id="planBtn">✨ Plan with Claude</button></div>
+      <div id="planOut"></div>
+      <label>Rollout config (JSON)</label><textarea class="code" id="config"></textarea>
+      <div class="row"><button class="primary" id="startBtn">Start rollout</button><span id="createErr" class="err"></span></div>
+    </div>
+    <div class="panel"><h2>Rollouts</h2><div class="list" id="list"></div></div>
+  </aside>
+  <main id="detail"><div class="panel empty">Select or start a rollout</div></main>
+</div>
+<script src="/app.js" type="module"></script>
 </body></html>
