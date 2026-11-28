@@ -1,0 +1,12 @@
+{
+  "name": "canary-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Progressive delivery controller with statistical canary analysis and automatic rollback",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test \"test/**/*.test.ts\""
+  }
+}

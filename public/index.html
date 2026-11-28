@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canary Pilot</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --fg:#e6e8ee; --mute:#8a90a0; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --acc:#58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:960px; margin:0 auto; padding:24px 16px; }
+  h1 { margin:0 0 4px; font-size:22px; } .sub { color:var(--mute); margin:0 0 20px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+  select,button { background:var(--panel); color:var(--fg); border:1px solid #2a2f3a; border-radius:6px; padding:8px 12px; font:inherit; cursor:pointer; }
+  button.primary { background:var(--acc); color:#000; border:0; }
+  .panel { background:var(--panel); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .phase { font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
+  .traffic { height:28px; border-radius:6px; overflow:hidden; display:flex; margin-top:10px; background:#222; }
+  .traffic div { transition:width .4s; display:flex; align-items:center; justify-content:center; font-size:12px; color:#000; }
+  .stable { background:#6e7681; } .canary { background:var(--acc); }
+  table { width:100%; border-collapse:collapse; } td,th { text-align:left; padding:6px 8px; border-bottom:1px solid #262a33; }
+  th { color:var(--mute); font-weight:500; }
+  .pass{color:var(--ok)} .marginal{color:var(--warn)} .fail{color:var(--bad)} .nodata{color:var(--mute)}
+  #log { max-height:300px; overflow:auto; font:12px ui-monospace,monospace; }
+  #log div { padding:3px 0; border-bottom:1px solid #20242c; }
+  .score { font-size:32px; font-weight:700; }
+</style>
+</head>
+<body><main>
+  <h1>Canary Pilot</h1>
+  <p class="sub">Progressive delivery with statistical canary analysis (Mann–Whitney U) and automatic rollback.</p>
+  <div class="bar">
+    <select id="profile"></select>
+    <button class="primary" id="start">Start rollout</button>
+    <button data-a="pause">Pause</button><button data-a="resume">Resume</button><button data-a="abort">Abort</button>
+  </div>
+  <div class="panel">
+    <div>Phase: <span class="phase" id="phase">idle</span> &nbsp; Score: <span class="score" id="score">–</span></div>
+    <div class="traffic"><div class="stable" id="stable" style="width:100%">stable</div><div class="canary" id="canary" style="width:0"></div></div>
+  </div>
+  <div class="panel"><table><thead><tr><th>Metric</th><th>Baseline</th><th>Canary</th><th>Δ</th><th>p-value</th><th>Verdict</th></tr></thead><tbody id="metrics"></tbody></table></div>
+  <div class="panel"><div id="log"></div></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+fetch('/api/profiles').then(r => r.json()).then(ps => $('profile').innerHTML = ps.map(p => `<option>${p}</option>`).join(''));
+$('start').onclick = () => fetch('/api/rollouts?profile=' + $('profile').value, { method: 'POST' });
+document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => fetch('/api/rollouts/' + b.dataset.a, { method: 'POST' }));
+
+function setTraffic(w) {
+  $('stable').style.width = (100 - w) + '%'; $('stable').textContent = w < 95 ? `stable ${100 - w}%` : '';
+  $('canary').style.width = w + '%'; $('canary').textContent = w > 5 ? `canary ${w}%` : '';
+}
+function render(ev, phase, weight) {
+  $('phase').textContent = phase; setTraffic(weight);
+  $('phase').className = 'phase ' + ({ promoted: 'pass', rolledback: 'fail', aborted: 'fail', paused: 'marginal' }[phase] || '');
+  const line = document.createElement('div');
+  line.textContent = `${new Date(ev.at).toLocaleTimeString()}  ${ev.message}`;
+  if (ev.message.startsWith('ROLLBACK')) line.className = 'fail';
+  $('log').prepend(line);
+  if (ev.analysis) {
+    $('score').textContent = ev.analysis.score;
+    $('metrics').innerHTML = ev.analysis.metrics.map(m => `<tr><td>${m.name}</td><td>${m.baselineMedian.toFixed(3)}</td><td>${m.canaryMedian.toFixed(3)}</td>
+      <td>${(m.relativeChange * 100).toFixed(1)}%</td><td>${m.p.toExponential(1)}</td><td class="${m.verdict}">${m.verdict}${m.critical ? ' ★' : ''}</td></tr>`).join('');
+  }
+}
+const es = new EventSource('/api/stream');
+es.onmessage = (e) => {
+  const d = JSON.parse(e.data);
+  if (d.type === 'reset') { $('log').innerHTML = ''; $('metrics').innerHTML = ''; $('score').textContent = '–'; }
+  if (d.type === 'snapshot') d.history.forEach(ev => render(ev, d.phase, d.weight));
+  if (d.type === 'event') render(d.event, d.phase, d.weight);
+};
+</script>
+</body></html>
